@@ -344,8 +344,8 @@ python3 -m pytest -v
 ```json
 {
   "total_claims": 50,
-  "average_amount": 376660.0,
-  "max_amount": 2700000,
+  "average_amount": 76660,
+  "max_amount": 270000,
   "min_amount": 5000,
   "paid_rate": 0.78
 }
