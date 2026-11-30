@@ -4,7 +4,11 @@ from typing import Literal
 from fastapi import FastAPI, Query, HTTPException
 from pydantic import BaseModel
 
-app = FastAPI()
+app = FastAPI(
+    title='給付金データ管理・分析システム',
+    description='給付金データの検索・集計・統計分析および査定誤り事例の登録・検索を行うAPIです。',
+    version='1.1.0'
+)
 
 
 class AssessmentError(BaseModel):
@@ -14,12 +18,16 @@ class AssessmentError(BaseModel):
     correct_action: str
 
 
-@app.get('/')
+@app.get('/', tags=['システム情報'])
 def home():
     return {'message': '給付金データ分析API'}
 
 
-@app.get('/summary', summary='給付金の支払状況を集計')
+@app.get(
+    '/summary',
+    summary='給付金の支払状況を集計',
+    tags=['給付金データ管理・分析']
+)
 def summary():
     conn = None
 
@@ -49,7 +57,11 @@ def summary():
     return {'summary': results}
 
 
-@app.get('/claims', summary='給付金の支払状況を検索')
+@app.get(
+    '/claims',
+    summary='給付金の支払状況を検索',
+    tags=['給付金データ管理・分析']
+)
 def get_claims(
     status: Literal['支払済', '審査中', '不支払'],
     min_amount: int = Query(default=0, ge=0)
@@ -98,7 +110,11 @@ def get_claims(
     return {'claims': claims}
 
 
-@app.get('/statistics', summary='給付金のデータの統計分析')
+@app.get(
+    '/statistics',
+    summary='給付金のデータの統計分析',
+    tags=['給付金データ管理・分析']
+)
 def get_statistics():
     conn = None
 
@@ -138,8 +154,15 @@ def get_statistics():
     }
 
 
-@app.get('/errors', summary='査定誤り事例を検索')
-def get_errors(claim_type: str):
+@app.get(
+    '/errors',
+    summary='査定誤り事例を検索',
+    tags=['査定誤り事例管理']
+)
+def get_errors(
+    claim_type: str | None = Query(default=None, min_length=1),
+    keyword: str | None = Query(default=None, min_length=1)
+):
     conn = None
 
     try:
@@ -147,11 +170,33 @@ def get_errors(claim_type: str):
         conn.execute('PRAGMA foreign_keys = ON')
         cursor = conn.cursor()
 
-        cursor.execute('''
+        sql = '''
             SELECT claim_id, claim_type, error_detail, correct_action
             FROM assessment_errors
-            WHERE claim_type = ?
-        ''', (claim_type,))
+            WHERE 1 = 1
+        '''
+
+        params = []
+
+        if claim_type is not None:
+            sql += ' AND claim_type = ?'
+            params.append(claim_type)
+
+        if keyword is not None:
+            sql += '''
+                AND (
+                    error_detail LIKE ?
+                    OR correct_action LIKE ?
+                )
+            '''
+            params.extend([
+                f'%{keyword}%',
+                f'%{keyword}%'
+            ])
+
+        sql += ' ORDER BY id'
+
+        cursor.execute(sql, params)
 
         results = cursor.fetchall()
 
@@ -178,7 +223,12 @@ def get_errors(claim_type: str):
     return {'errors': errors}
 
 
-@app.post('/errors', summary='査定誤り事例を登録', status_code=201)
+@app.post(
+    '/errors',
+    summary='査定誤り事例を登録',
+    status_code=201,
+    tags=['査定誤り事例管理']
+)
 def create_error(error: AssessmentError):
     conn = None
 
@@ -224,7 +274,11 @@ def create_error(error: AssessmentError):
     return {'message': '査定誤りの事例を登録しました'}
 
 
-@app.get('/errors/details', summary='査定誤り事例と給付金情報を取得')
+@app.get(
+    '/errors/details',
+    summary='査定誤り事例と給付金情報を取得',
+    tags=['査定誤り事例管理']
+)
 def get_error_details():
     conn = None
 
