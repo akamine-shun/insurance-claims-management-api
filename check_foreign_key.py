@@ -12,7 +12,7 @@ try:
         (claim_id, claim_type, error_detail, correct_action)
         VALUES (?, ?, ?, ?)
     ''', (
-        'C999',
+        'A999',
         '入院給付金',
         'テスト用の誤り',
         'テスト用の対応'
